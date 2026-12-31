@@ -18,7 +18,7 @@ The Student Study Assistant is an LLM-based agent that helps students with small
 
 ## 3. Tools
 
-The project has three tools. Each tool's docstring in `tools.py` describes its name, purpose, parameters, and return value.
+The project has four tools. The calculator, deadline calculator, and notes-search tool are defined in `tools.py`. The study-session planner is defined separately in `study_session_planner.py`. Each tool's docstring describes its purpose, parameters, and return value.
 
 ### `calculator(expression: str)`
 
@@ -46,13 +46,23 @@ Searches the local `notes.txt` file for relevant lines.
 - **Matching approach:** The tool first prioritizes lines that contain all query terms. If there are no such lines, it falls back to partial word matches. It is a simple word-based search, not semantic search.
 - **File requirement:** Keep `notes.txt` in the same directory as `tools.py`.
 
+### `plan_study_session(total_minutes: int, focus_minutes: int = 25, break_minutes: int = 5)`
+
+Creates a study schedule by dividing the available time into focused study blocks and breaks.
+
+- **Parameter:** `total_minutes`, the total time available for the study session.
+- **Optional parameters:** `focus_minutes`, the duration of each focused study block (default: 25 minutes); `break_minutes`, the duration of breaks between study blocks (default: 5 minutes).
+- **Returns:** A readable study schedule or an error message for invalid input.
+- **Validation:** Requires whole-number time values, a positive total duration and focus duration, and a non-negative break duration.
+- **Implementation:** Defined in `study_session_planner.py` and imported by `agent.py`.
+
 ## 4. How the agent works
 
 1. The user submits a natural-language request.
 2. The LLM receives descriptions of the available tools and chooses a tool and its parameter, or chooses `none` when no tool is appropriate.
 3. The Python program parses the model's JSON selection and dispatches the selected tool.
-4. The selected tool returns a result or an error message.
-5. For calculator and deadline requests, the LLM formats the tool result into a response. For notes search, the agent returns the actual search results directly so that the LLM cannot misrepresent them.
+4. The selected tool returns a result or an error message. For study-session planning, the agent passes the requested time parameters to plan_study_session and uses the resulting schedule.
+5. For calculator, deadline, and study-session planning requests, the LLM formats the tool result into a response. For notes search, the agent returns the actual search results directly so that the LLM cannot misrepresent them.
 
 The LLM makes the tool-selection decision. The `if` statements in `agent.py` dispatch the tool selected by the model; they do not select tools by matching keywords in the user's original request.
 
@@ -90,7 +100,7 @@ The project was developed and tested in Google Colab.
 
    PyTorch is also required; Colab normally includes it. Install it separately if it is missing from your environment.
 
-3. Place `agent.py`, `tools.py`, and `notes.txt` in the same working directory.
+3. Place `agent.py`, `tools.py`, `study_session_planner.py` and `notes.txt` in the same working directory.
 4. Load the model and tokenizer:
 
    ```python
@@ -115,9 +125,15 @@ The project was developed and tested in Google Colab.
    print(run_agent("What is 15 multiplied by 16?", model, tokenizer))
    print(run_agent("How many days until 2030-01-01?", model, tokenizer))
    print(run_agent("Search my notes for asymmetric encryption.", model, tokenizer))
-   ```
+
+   print(run_agent(
+       "Create a 90-minute study plan with 30-minute focus sessions and 10-minute breaks.",
+       model,
+       tokenizer
+   ))
 
 The first model load downloads several gigabytes of model files and may take time. Available GPU memory and setup requirements depend on the runtime. `notes.txt` must be present for the notes-search tool to return course content.
+
 
 ## 9. Error handling
 
@@ -150,6 +166,7 @@ A calculator regression check after these changes still returned `240` for `15 *
 - The agent does not retain conversational history between calls.
 - The generated wording for calculator and deadline results can still be imperfect, although the underlying tool result is used.
 - The example `notes.txt` contains only a small set of sample notes; users should replace or extend it with their own material.
+- Study-session plans depend on the LLM selecting the correct tool and supplying valid time parameters.
 
 ## 12. Evaluation
 
