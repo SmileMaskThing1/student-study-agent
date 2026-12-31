@@ -4,7 +4,7 @@ import torch
 from datetime import date
 
 from tools import calculator, deadline_calculator, search_notes
-
+from study_session_planner import plan_study_session
 
 def generate_response(messages, model, tokenizer, max_new_tokens=180):
     """
@@ -80,6 +80,18 @@ AVAILABLE TOOLS:
    Example:
    {{"tool": "search_notes", "query": "symmetric encryption"}}
 
+4. plan_study_session
+   Parameters: total_minutes, focus_minutes, break_minutes
+   Creates a study schedule with focused study blocks and breaks.
+   Use this tool whenever the user asks for a study schedule or focus/break plan.
+   total_minutes is required.
+   focus_minutes defaults to 25.
+   break_minutes defaults to 5.
+
+   Example:
+   {{"tool": "plan_study_session", "total_minutes": 90,
+     "focus_minutes": 30, "break_minutes": 10}}
+
 If no tool is appropriate, select none:
 {{"tool": "none"}}
 
@@ -138,8 +150,6 @@ Do not perform calculations yourself when the calculator is appropriate.
 
             tool_result = calculator(expression)
 
-            # Preserve calculator errors instead of letting the LLM
-            # reinterpret them as successful calculations.
             if isinstance(tool_result, str) and tool_result.startswith("Error:"):
                 return tool_result
 
@@ -162,13 +172,25 @@ Do not perform calculations yourself when the calculator is appropriate.
             if not isinstance(query, str) or not query.strip():
                 return "Error: The notes search requires a search query."
 
-            # Return the actual results directly. This prevents the LLM
-            # from contradicting or misrepresenting the contents of notes.
             return search_notes(query)
+
+        elif tool_name == "plan_study_session":
+
+            total_minutes = decision.get("total_minutes")
+            focus_minutes = decision.get("focus_minutes", 25)
+            break_minutes = decision.get("break_minutes", 5)
+
+            tool_result = plan_study_session(
+                total_minutes,
+                focus_minutes,
+                break_minutes
+            )
+
+            if isinstance(tool_result, str) and tool_result.startswith("Error:"):
+                return tool_result
 
         elif tool_name == "none":
 
-            # No tool is necessary; let the LLM answer normally.
             tool_result = None
 
         else:
@@ -199,8 +221,8 @@ Do not perform calculations yourself when the calculator is appropriate.
 You are a helpful student study assistant.
 
 Answer the user's request clearly and accurately.
-For calculations and deadlines, use the provided tool result exactly.
-Do not invent a different result.
+For calculations, deadlines, and study-session plans, use the provided tool result exactly.
+Do not invent a different result or change the schedule.
 If no tool was necessary, answer the original request normally.
 """
         },
